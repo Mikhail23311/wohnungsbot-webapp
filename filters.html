@@ -117,6 +117,8 @@ const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = 'wohnungsbot_filters_v2';
+// Поднимать при каждом изменении berlin_areas.json: GitHub Pages кэширует файлы на 10 минут
+const AREAS_VERSION = 2;
 const COLORS = { on: '#1f6fc5', off: '#6b7280', outline: '#374151' };
 
 function toast(text) {
@@ -331,7 +333,7 @@ $('save').onclick = () => {
 };
 
 // ---------- load districts ----------
-fetch('berlin_areas.json').then((r) => r.json()).then((d) => {
+fetch('berlin_areas.json?v=' + AREAS_VERSION).then((r) => r.json()).then((d) => {
   AREAS = d.areas; ORT = d.ortsteile;
   ORT.forEach((o) => {
     const layer = L.polygon(latlngs(o.polygons), styleFor(o)).addTo(map);
