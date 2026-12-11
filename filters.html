@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Search filters</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<style>
+  :root {
+    --bg: #ffffff; --text: #111827; --hint: #5b6472; --card: #f1f3f6; --line: #e3e7ec;
+    --accent: #1f6fc5; --accent-text: #ffffff; --chip: #f7f8fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px 16px 24px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent; }
+  h1 { margin: 4px 0 12px; font-size: 22px; }
+  h2 { margin: 20px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--hint); }
+  button { font: inherit; cursor: pointer; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .tabs button { height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--hint); font-size: 14px; }
+  .tabs button[aria-pressed="true"] { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  #map { height: 340px; border-radius: 14px; overflow: hidden; background: var(--card); }
+  .hint { font-size: 13px; color: var(--hint); margin: 8px 2px 0; line-height: 18px; }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .card-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .card-title { font-size: 17px; font-weight: 600; }
+  .card-sub { font-size: 13px; color: var(--hint); }
+  .pill { flex: none; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 12px; }
+  .pill.on { background: #e3f0fb; color: #134e8a; }
+  .pill.off { background: #eceef1; color: #4b5563; }
+  .btn { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; padding: 0 12px; }
+  .btn.primary { border: 0; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; border-radius: 17px; border: 1px solid var(--line); background: var(--chip); color: var(--text); font-size: 14px; }
+  .chip svg { flex: none; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input[type=text], input[type=number], select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font-size: 16px; }
+  label.check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
+  label.check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+  .field-label { font-size: 14px; margin: 14px 0 6px; }
+  .suggestions { border: 1px solid var(--line); border-radius: 10px; margin-top: 4px; overflow: hidden; }
+  .suggestions button { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 0; background: var(--bg); color: var(--text); border-bottom: 1px solid var(--line); }
+  .suggestions button:last-child { border-bottom: 0; }
+  .area-label { background: transparent; border: 0; box-shadow: none; padding: 0; font-size: 11px; font-weight: 700; color: #1f2937; text-align: center; line-height: 12px;
+                text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; pointer-events: none; }
+  .area-label:before { display: none; }
+  .summary { font-size: 13px; color: var(--hint); text-align: center; margin: 18px 0 8px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff; padding: 10px 18px; border-radius: 20px;
+           font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 2000; max-width: 90%; text-align: center; }
+  .toast.show { opacity: 1; }
+  .hidden { display: none !important; }
+  .leaflet-draw-toolbar a.leaflet-draw-draw-circlemarker { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Where to search</h1>
+<div class="tabs" role="group" aria-label="Search area mode">
+  <button type="button" data-mode="berlin" aria-pressed="true">Districts</button>
+  <button type="button" data-mode="circle" aria-pressed="false">Radius</button>
+  <button type="button" data-mode="polygon" aria-pressed="false">Custom area</button>
+</div>
+
+<div id="circle-controls" class="hidden">
+  <div class="row">
+    <input type="text" id="city" placeholder="City or address, e.g. Berlin" autocomplete="off">
+    <select id="radius" style="width: 96px; flex: none" aria-label="Radius">
+      <option value="3">3 km</option><option value="5">5 km</option><option value="10" selected>10 km</option>
+      <option value="15">15 km</option><option value="20">20 km</option><option value="30">30 km</option>
+    </select>
+  </div>
+  <div id="suggestions" class="suggestions hidden"></div>
+</div>
+
+<div id="map"></div>
+<p class="hint" id="map-hint">Tap a district on the map to see its name and exclude it.</p>
+
+<div id="focus-card" class="card hidden">
+  <div class="card-top">
+    <div><div class="card-title" id="focus-name"></div><div class="card-sub" id="focus-where"></div></div>
+    <span class="pill" id="focus-pill"></span>
+  </div>
+  <button type="button" class="btn primary" id="focus-toggle"></button>
+  <button type="button" class="btn" id="focus-area"></button>
+</div>
+
+<h2>Never send listings from</h2>
+<p class="hint" id="no-excluded" style="margin-top: 0">Nothing excluded. Tap a district on the map in the Districts tab.</p>
+<div class="chips" id="chips"></div>
+
+<h2>Rent and size</h2>
+<div class="field-label">Cold rent, €</div>
+<div class="row"><input type="number" inputmode="numeric" id="price-min" placeholder="Min"><span>–</span><input type="number" inputmode="numeric" id="price-max" placeholder="Max"></div>
+<div class="field-label">Size, m²</div>
+<div class="row"><input type="number" inputmode="numeric" id="size-min" placeholder="Min"><span>–</span><input type="number" inputmode="numeric" id="size-max" placeholder="Max"></div>
+<div style="margin-top: 10px">
+  <label class="check"><input type="checkbox" id="tauschwohnung"> Tauschwohnung (apartment swap)</label>
+  <label class="check"><input type="checkbox" id="wbs"> WBS (subsidised housing)</label>
+</div>
+
+<h2>Websites</h2>
+<div id="websites">
+  <label class="check"><input type="checkbox" value="immobilienscout24"> ImmobilienScout24</label>
+  <label class="check"><input type="checkbox" value="kleinanzeigen"> Kleinanzeigen</label>
+  <label class="check"><input type="checkbox" value="inberlinwohnen"> InBerlinWohnen (degewo, Gesobau, Gewobag, Howoge, Stadt und Land, WBM)</label>
+</div>
+
+<p class="summary" id="summary"></p>
+<button type="button" class="btn primary" id="save" style="height: 50px; font-size: 16px">Apply filters</button>
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const $ = (id) => document.getElementById(id);
+const STORAGE_KEY = 'wohnungsbot_filters_v2';
+const COLORS = { on: '#1f6fc5', off: '#6b7280', outline: '#374151' };
+
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function applyTheme() {
+  const p = (tg && tg.themeParams) || {};
+  const set = (k, v) => v && document.documentElement.style.setProperty(k, v);
+  set('--bg', p.bg_color); set('--text', p.text_color); set('--hint', p.hint_color);
+  set('--card', p.secondary_bg_color); set('--chip', p.secondary_bg_color);
+  set('--accent', p.button_color); set('--accent-text', p.button_text_color);
+}
+applyTheme();
+if (tg) tg.onEvent('themeChanged', applyTheme);
+
+// ---------- state ----------
+function loadState() {
+  try {
+    const s = new URLSearchParams(location.search).get('s');
+    if (s) return JSON.parse(s);
+  } catch (e) { console.warn('bad ?s', e); }
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (e) { return {}; }
+}
+const initial = loadState();
+let mode = (initial.location && initial.location.type) || 'berlin';
+if (!['berlin', 'circle', 'polygon'].includes(mode)) mode = 'berlin';
+const excluded = new Set(initial.excluded_areas || []);
+let focusId = null;
+
+// ---------- map ----------
+const map = L.map('map', { zoomControl: true, attributionControl: true, minZoom: 8, maxZoom: 17 }).setView([52.51, 13.40], 10);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+map.createPane('districts'); map.getPane('districts').style.zIndex = 410;
+map.createPane('outlines'); map.getPane('outlines').style.zIndex = 420; map.getPane('outlines').style.pointerEvents = 'none';
+const drawn = new L.FeatureGroup().addTo(map);
+
+let AREAS = [], ORT = [], ortLayers = {}, labels = [];
+const latlngs = (polygons) => polygons.map((poly) => poly.map((ring) => ring.map(([lon, lat]) => [lat, lon])));
+const partsOf = (i) => ORT.filter((o) => o.area === i);
+
+function styleFor(o) {
+  const off = excluded.has(o.id);
+  const focus = o.id === focusId;
+  if (mode === 'berlin') {
+    return { pane: 'districts', color: focus ? '#111827' : '#ffffff', weight: focus ? 3 : 1, fillColor: off ? COLORS.off : COLORS.on, fillOpacity: off ? 0.55 : 0.22 };
+  }
+  return { pane: 'districts', color: '#ffffff', weight: off ? 1 : 0, fillColor: COLORS.off, fillOpacity: off ? 0.5 : 0 };
+}
+
+function render() {
+  ORT.forEach((o) => ortLayers[o.id].setStyle(styleFor(o)));
+  map.getPane('districts').style.pointerEvents = mode === 'berlin' ? 'auto' : 'none';
+  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  $('circle-controls').classList.toggle('hidden', mode !== 'circle');
+  $('map-hint').textContent = {
+    berlin: 'All of Berlin, minus what you exclude. Tap a district on the map to see its name and exclude it.',
+    circle: 'Search a place or tap the map to set the centre. Excluded districts (grey) still apply.',
+    polygon: 'Draw your area with the pentagon tool on the left. Excluded districts (grey) still apply.',
+  }[mode];
+  drawn.eachLayer((l) => l.setStyle && l.setStyle({ opacity: mode === 'berlin' ? 0 : 1, fillOpacity: mode === 'berlin' ? 0 : 0.15 }));
+  if (mode === 'polygon') map.addControl(drawControl); else map.removeControl(drawControl);
+  renderFocus(); renderChips(); renderSummary();
+}
+
+function renderFocus() {
+  const card = $('focus-card');
+  if (mode !== 'berlin' || !focusId) { card.classList.add('hidden'); return; }
+  const o = ORT.find((x) => x.id === focusId);
+  const area = AREAS[o.area], parts = partsOf(o.area);
+  const off = excluded.has(o.id), areaOff = parts.every((p) => excluded.has(p.id));
+  card.classList.remove('hidden');
+  $('focus-name').textContent = o.name;
+  $('focus-where').textContent = o.name === area.name ? 'part of ' + o.bezirk : area.name;
+  $('focus-pill').textContent = off ? 'excluded' : 'searching here';
+  $('focus-pill').className = 'pill ' + (off ? 'off' : 'on');
+  $('focus-toggle').textContent = (off ? 'Include ' : 'Exclude ') + o.name;
+  $('focus-area').classList.toggle('hidden', parts.length < 2);
+  $('focus-area').textContent = (areaOff ? 'Include all of ' : 'Exclude all of ') + area.name;
+}
+
+function renderChips() {
+  const box = $('chips'); box.innerHTML = '';
+  AREAS.forEach((area, i) => {
+    const parts = partsOf(i), off = parts.filter((p) => excluded.has(p.id));
+    const groups = off.length === parts.length && parts.length > 1 ? [[area.name, parts]] : off.map((p) => [p.name, [p]]);
+    groups.forEach(([label, items]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-label', 'Include ' + label);
+      b.innerHTML = '<span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+      b.firstChild.textContent = label;
+      b.onclick = () => { items.forEach((p) => excluded.delete(p.id)); render(); };
+      box.appendChild(b);
+    });
+  });
+  $('no-excluded').classList.toggle('hidden', excluded.size > 0);
+}
+
+function renderSummary() {
+  const n = AREAS.filter((a, i) => !partsOf(i).every((p) => excluded.has(p.id))).length;
+  $('summary').textContent = excluded.size ? n + ' of ' + AREAS.length + ' districts, ' + excluded.size + ' of ' + ORT.length + ' neighbourhoods excluded' : '';
+}
+
+function setExcluded(ids, value) { ids.forEach((id) => value ? excluded.add(id) : excluded.delete(id)); render(); }
+$('focus-toggle').onclick = () => setExcluded([focusId], !excluded.has(focusId));
+$('focus-area').onclick = () => {
+  const o = ORT.find((x) => x.id === focusId), parts = partsOf(o.area).map((p) => p.id);
+  setExcluded(parts, !parts.every((id) => excluded.has(id)));
+};
+
+// ---------- circle / polygon ----------
+const drawControl = new L.Control.Draw({
+  draw: { polygon: { allowIntersection: false, shapeOptions: { color: '#1f6fc5' } }, rectangle: false, circle: false, polyline: false, marker: false, circlemarker: false },
+  edit: { featureGroup: drawn, remove: true },
+});
+map.on(L.Draw.Event.CREATED, (e) => { drawn.clearLayers(); drawn.addLayer(e.layer); });
+
+function setCircle(lat, lon) {
+  const r = parseInt($('radius').value, 10) * 1000;
+  drawn.clearLayers();
+  const c = L.circle([lat, lon], { radius: r, color: '#1f6fc5', fillOpacity: 0.15 }).addTo(drawn);
+  map.fitBounds(c.getBounds());
+}
+map.on('click', (e) => { if (mode === 'circle') setCircle(e.latlng.lat, e.latlng.lng); });
+$('radius').addEventListener('change', () => {
+  const l = drawn.getLayers()[0];
+  if (l instanceof L.Circle) setCircle(l.getLatLng().lat, l.getLatLng().lng);
+});
+
+let searchTimer = null, searchCtl = null;
+$('city').addEventListener('input', () => {
+  clearTimeout(searchTimer); if (searchCtl) searchCtl.abort();
+  const q = $('city').value.trim();
+  const box = $('suggestions');
+  if (q.length < 2) { box.classList.add('hidden'); return; }
+  searchTimer = setTimeout(async () => {
+    searchCtl = new AbortController();
+    try {
+      const r = await fetch('https://photon.komoot.io/api/?limit=5&lang=en&lat=52.52&lon=13.40&q=' + encodeURIComponent(q), { signal: searchCtl.signal });
+      const data = await r.json();
+      box.innerHTML = '';
+      (data.features || []).forEach((f) => {
+        const p = f.properties, [lon, lat] = f.geometry.coordinates;
+        const label = [p.name, p.street && p.housenumber ? p.street + ' ' + p.housenumber : p.street, p.city, p.country].filter(Boolean).join(', ');
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+        b.onclick = () => { $('city').value = p.name || label; box.classList.add('hidden'); setCircle(lat, lon); };
+        box.appendChild(b);
+      });
+      box.classList.toggle('hidden', !box.children.length);
+    } catch (e) { if (e.name !== 'AbortError') toast('Search failed, tap the map instead'); }
+  }, 350);
+});
+
+document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+  mode = b.dataset.mode;
+  if (mode !== 'circle' && drawn.getLayers()[0] instanceof L.Circle) drawn.clearLayers();
+  if (mode !== 'polygon' && drawn.getLayers()[0] instanceof L.Polygon && !(drawn.getLayers()[0] instanceof L.Rectangle)) drawn.clearLayers();
+  render();
+});
+
+// ---------- form ----------
+function fillForm(s) {
+  const pair = (a, i) => (a && a[i] != null ? a[i] : '');
+  $('price-min').value = pair(s.price, 0); $('price-max').value = pair(s.price, 1);
+  $('size-min').value = pair(s.size, 0); $('size-max').value = pair(s.size, 1);
+  $('tauschwohnung').checked = !!s.tauschwohnung; $('wbs').checked = !!s.wbs;
+  const sites = s.websites || ['immobilienscout24', 'kleinanzeigen', 'inberlinwohnen'];
+  document.querySelectorAll('#websites input').forEach((el) => { el.checked = sites.includes(el.value); });
+  if (s.city) $('city').value = s.city;
+  if (s.radius) $('radius').value = String(s.radius);
+  const loc = s.location;
+  if (loc && loc.type === 'circle') {
+    const km = Math.round(loc.radius / 1000);
+    if ([...$('radius').options].some((o) => o.value === String(km))) $('radius').value = String(km);
+    L.circle(loc.center, { radius: loc.radius, color: '#1f6fc5', fillOpacity: 0.15 }).addTo(drawn);
+  } else if (loc && loc.type === 'polygon') {
+    L.polygon(loc.coordinates, { color: '#1f6fc5' }).addTo(drawn);
+  }
+}
+
+const num = (id) => { const v = $(id).value.trim(); return v === '' ? null : parseInt(v, 10); };
+
+$('save').onclick = () => {
+  const websites = [...document.querySelectorAll('#websites input:checked')].map((el) => el.value);
+  if (!websites.length) return toast('Choose at least one website');
+  let location = { type: 'berlin' };
+  if (mode !== 'berlin') {
+    const l = drawn.getLayers()[0];
+    if (mode === 'circle' && l instanceof L.Circle) location = { type: 'circle', center: [l.getLatLng().lat, l.getLatLng().lng], radius: l.getRadius() };
+    else if (mode === 'polygon' && l instanceof L.Polygon) location = { type: 'polygon', coordinates: l.getLatLngs()[0].map((p) => [+p.lat.toFixed(6), +p.lng.toFixed(6)]) };
+    else return toast(mode === 'circle' ? 'Set the centre: search a place or tap the map' : 'Draw your area on the map first');
+  }
+  const pMin = num('price-min'), pMax = num('price-max'), sMin = num('size-min'), sMax = num('size-max');
+  if (pMin != null && pMax != null && pMin > pMax) return toast('Minimum rent is above the maximum');
+  if (sMin != null && sMax != null && sMin > sMax) return toast('Minimum size is above the maximum');
+  if (mode === 'berlin' && excluded.size === ORT.length) return toast('Every district is excluded');
+  const data = {
+    location,
+    price: pMin != null || pMax != null ? [pMin ?? 0, pMax ?? 100000] : null,
+    size: sMin != null || sMax != null ? [sMin ?? 0, sMax ?? 1000] : null,
+    tauschwohnung: $('tauschwohnung').checked,
+    wbs: $('wbs').checked,
+    websites,
+    excluded_areas: [...excluded].sort(),
+    city: $('city').value.trim(),
+    radius: parseInt($('radius').value, 10),
+  };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+  if (tg && tg.initData) { tg.sendData(JSON.stringify(data)); tg.close(); }
+  else { console.log('sendData', data); window.lastSent = data; toast('Saved (preview: open from the bot to apply)'); }
+};
+
+// ---------- load districts ----------
+fetch('berlin_areas.json').then((r) => r.json()).then((d) => {
+  AREAS = d.areas; ORT = d.ortsteile;
+  ORT.forEach((o) => {
+    const layer = L.polygon(latlngs(o.polygons), styleFor(o)).addTo(map);
+    layer.on('click', (e) => { L.DomEvent.stopPropagation(e); if (mode === 'berlin') { focusId = o.id; render(); } });
+    ortLayers[o.id] = layer;
+  });
+  AREAS.forEach((a) => {
+    L.polygon(latlngs(a.outline), { pane: 'outlines', color: COLORS.outline, weight: 2, fill: false, interactive: false }).addTo(map);
+    const text = a.name.includes('-') ? a.name.replace('-', '-<br>') : a.name === 'Prenzlauer Berg' ? 'Prenzlauer<br>Berg' : a.name;
+    L.tooltip({ permanent: true, direction: 'center', className: 'area-label', interactive: false, pane: 'tooltipPane' })
+      .setLatLng(a.label_at).setContent(text).addTo(map);
+  });
+  fillForm(initial);
+  map.fitBounds(L.latLngBounds(ORT.flatMap((o) => latlngs(o.polygons).flat(2))), { padding: [4, 4] });
+  render();
+}).catch((e) => { console.error(e); toast('Could not load districts'); });
+</script>
+</body>
+</html>
