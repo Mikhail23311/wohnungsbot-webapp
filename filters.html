@@ -223,6 +223,18 @@ function renderSummary() {
   $('summary').textContent = excluded.size ? n + ' of ' + AREAS.length + ' districts, ' + excluded.size + ' of ' + ORT.length + ' neighbourhoods excluded' : '';
 }
 
+// Подписи, которые налезают на уже показанные, прячем; при приближении они появляются
+function hideOverlappingLabels() {
+  const shown = [];
+  labels.forEach((t) => {
+    const el = t.getElement(); if (!el) return;
+    el.style.visibility = 'visible';
+    const r = el.getBoundingClientRect();
+    const hit = shown.some((s) => r.left < s.right + 2 && s.left < r.right + 2 && r.top < s.bottom && s.top < r.bottom);
+    if (hit) el.style.visibility = 'hidden'; else shown.push(r);
+  });
+}
+
 function setExcluded(ids, value) { ids.forEach((id) => value ? excluded.add(id) : excluded.delete(id)); render(); }
 $('focus-toggle').onclick = () => setExcluded([focusId], !excluded.has(focusId));
 $('focus-area').onclick = () => {
@@ -343,11 +355,15 @@ fetch('berlin_areas.json?v=' + AREAS_VERSION).then((r) => r.json()).then((d) => 
   AREAS.forEach((a) => {
     L.polygon(latlngs(a.outline), { pane: 'outlines', color: COLORS.outline, weight: 2, fill: false, interactive: false }).addTo(map);
     const text = a.name.includes('-') ? a.name.replace('-', '-<br>') : a.name === 'Prenzlauer Berg' ? 'Prenzlauer<br>Berg' : a.name;
-    L.tooltip({ permanent: true, direction: 'center', className: 'area-label', interactive: false, pane: 'tooltipPane' })
-      .setLatLng(a.label_at).setContent(text).addTo(map);
+    labels.push(L.tooltip({ permanent: true, direction: 'center', className: 'area-label', interactive: false, pane: 'tooltipPane' })
+      .setLatLng(a.label_at).setContent(text).addTo(map));
   });
+  map.on('zoomend moveend', hideOverlappingLabels);
   fillForm(initial);
-  map.fitBounds(L.latLngBounds(ORT.flatMap((o) => latlngs(o.polygons).flat(2))), { padding: [4, 4] });
+  // Центр крупнее: на телефоне весь Берлин мелкий, подписи центральных районов не помещаются
+  const central = AREAS.flatMap((a) => a.central ? latlngs(a.outline).flat(2) : []);
+  map.fitBounds(L.latLngBounds(central), { padding: [0, 0] });
+  hideOverlappingLabels();
   render();
 }).catch((e) => { console.error(e); toast('Could not load districts'); });
 </script>
