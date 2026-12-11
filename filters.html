@@ -193,12 +193,13 @@ function renderFocus() {
   const off = excluded.has(o.id), areaOff = parts.every((p) => excluded.has(p.id));
   card.classList.remove('hidden');
   $('focus-name').textContent = o.name;
-  $('focus-where').textContent = o.name === area.name ? 'part of ' + o.bezirk : area.name;
+  const sameName = o.name === area.name;
+  $('focus-where').textContent = parts.length === 1 ? 'part of ' + o.bezirk : sameName ? 'neighbourhood in ' + area.name + ' district' : area.name;
   $('focus-pill').textContent = off ? 'excluded' : 'searching here';
   $('focus-pill').className = 'pill ' + (off ? 'off' : 'on');
-  $('focus-toggle').textContent = (off ? 'Include ' : 'Exclude ') + o.name;
+  $('focus-toggle').textContent = (off ? 'Include ' : 'Exclude ') + (sameName && parts.length > 1 ? 'only this neighbourhood' : o.name);
   $('focus-area').classList.toggle('hidden', parts.length < 2);
-  $('focus-area').textContent = (areaOff ? 'Include all of ' : 'Exclude all of ') + area.name;
+  $('focus-area').textContent = (areaOff ? 'Include all of ' : 'Exclude all of ') + area.name + (parts.length > 1 ? ' (' + parts.length + ' parts)' : '');
 }
 
 function renderChips() {
