@@ -353,7 +353,14 @@ $('save').onclick = () => {
     radius: parseInt($('radius').value, 10),
   };
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
-  if (tg && tg.initData) { tg.sendData(JSON.stringify(data)); tg.close(); }
+  // initData is empty when the page is opened from a reply-keyboard button, which is the only
+  // launch mode where sendData works, so detect Telegram by its platform instead
+  // (telegram-web-app.js reports 'unknown' in a plain browser).
+  const payload = JSON.stringify(data);
+  if (tg && tg.platform && tg.platform !== 'unknown') {
+    if (new TextEncoder().encode(payload).length > 4096) return toast('Too much data: draw the area with fewer points');
+    tg.sendData(payload); tg.close();
+  }
   else { console.log('sendData', data); window.lastSent = data; toast('Saved (preview: open from the bot to apply)'); }
 };
 
