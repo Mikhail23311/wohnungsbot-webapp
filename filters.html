@@ -23,20 +23,10 @@
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
   .tabs button { height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--hint); font-size: 14px; }
   .tabs button[aria-pressed="true"] { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
-  #map { height: 380px; border-radius: 14px; overflow: hidden; background: var(--card); }
+  #map { height: 300px; border-radius: 14px; overflow: hidden; background: var(--card); }
   .hint { font-size: 13px; color: var(--hint); margin: 8px 2px 0; line-height: 18px; }
-  .card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-  .card-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
-  .card-title { font-size: 17px; font-weight: 600; }
-  .card-sub { font-size: 13px; color: var(--hint); }
-  .pill { flex: none; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 12px; }
-  .pill.on { background: #e3f0fb; color: #134e8a; }
-  .pill.off { background: #eceef1; color: #4b5563; }
   .btn { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 15px; padding: 0 12px; }
   .btn.primary { border: 0; background: var(--accent); color: var(--accent-text); font-weight: 600; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; border-radius: 17px; border: 1px solid var(--line); background: var(--chip); color: var(--text); font-size: 14px; }
-  .chip svg { flex: none; }
   .row { display: flex; gap: 8px; align-items: center; }
   input[type=text], input[type=number], select { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font-size: 16px; }
   label.check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
@@ -53,6 +43,24 @@
            font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 2000; max-width: 90%; text-align: center; }
   .toast.show { opacity: 1; }
   .hidden { display: none !important; }
+  .presets { display: flex; gap: 8px; margin-bottom: 4px; }
+  .preset { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 14px; }
+  .group-title { font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--hint); margin: 14px 0 2px; }
+  .drow { display: flex; align-items: center; gap: 4px; min-height: 56px; border-bottom: 1px solid var(--line); }
+  .dmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--text); text-align: left; padding: 8px 0; min-height: 56px; }
+  .dtext { flex: 1; min-width: 0; }
+  .dname { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dsub { font-size: 13px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .drow.off .dname { color: var(--hint); }
+  .dcount { font-size: 13px; color: var(--hint); font-variant-numeric: tabular-nums; flex: none; }
+  .box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid #9aa3af; flex: none; display: flex; align-items: center; justify-content: center; }
+  .box.on, .box.some { background: var(--accent); border-color: var(--accent); }
+  .box svg { display: none; } .box.on .i-check, .box.some .i-dash { display: block; }
+  .expand { width: 44px; height: 44px; flex: none; border: 0; background: none; color: var(--hint); display: flex; align-items: center; justify-content: center; }
+  .expand svg { transition: transform .15s; } .expand[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .parts { background: var(--card); border-radius: 10px; margin: 4px 0 8px; padding: 2px 0; }
+  .prow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 14px 0 16px; border: 0; background: none; color: var(--text); font-size: 15px; text-align: left; }
+  .prow .box { width: 20px; height: 20px; border-radius: 6px; }
   .leaflet-draw-toolbar a.leaflet-draw-draw-circlemarker { display: none !important; }
 </style>
 </head>
@@ -76,20 +84,14 @@
 </div>
 
 <div id="map"></div>
-<p class="hint" id="map-hint">Tap a district on the map to see its name and exclude it.</p>
+<p class="hint" id="map-hint"></p>
 
-<div id="focus-card" class="card hidden">
-  <div class="card-top">
-    <div><div class="card-title" id="focus-name"></div><div class="card-sub" id="focus-where"></div></div>
-    <span class="pill" id="focus-pill"></span>
-  </div>
-  <button type="button" class="btn primary" id="focus-toggle"></button>
-  <button type="button" class="btn" id="focus-area"></button>
+<h2>Districts</h2>
+<div class="presets">
+  <button type="button" class="preset" id="preset-all">All of Berlin</button>
+  <button type="button" class="preset" id="preset-central">Central only</button>
 </div>
-
-<h2>Never send listings from</h2>
-<p class="hint" id="no-excluded" style="margin-top: 0">Nothing excluded. Tap a district on the map in the Districts tab.</p>
-<div class="chips" id="chips"></div>
+<div id="district-list"></div>
 
 <h2>Rent and size</h2>
 <div class="field-label">Cold rent, €</div>
@@ -148,7 +150,7 @@ const initial = loadState();
 let mode = (initial.location && initial.location.type) || 'berlin';
 if (!['berlin', 'circle', 'polygon'].includes(mode)) mode = 'berlin';
 const excluded = new Set(initial.excluded_areas || []);
-let focusId = null;
+const openAreas = new Set();
 
 // ---------- map ----------
 const map = L.map('map', { zoomControl: true, attributionControl: true, minZoom: 8, maxZoom: 17, zoomSnap: 0.25 }).setView([52.51, 13.40], 10);
@@ -163,9 +165,8 @@ const partsOf = (i) => ORT.filter((o) => o.area === i);
 
 function styleFor(o) {
   const off = excluded.has(o.id);
-  const focus = o.id === focusId;
   if (mode === 'berlin') {
-    return { pane: 'districts', color: focus ? '#111827' : '#ffffff', weight: focus ? 3 : 1, fillColor: off ? COLORS.off : COLORS.on, fillOpacity: off ? 0.55 : 0.22 };
+    return { pane: 'districts', color: '#ffffff', weight: 1, fillColor: off ? COLORS.off : COLORS.on, fillOpacity: off ? 0.55 : 0.22 };
   }
   return { pane: 'districts', color: '#ffffff', weight: off ? 1 : 0, fillColor: COLORS.off, fillOpacity: off ? 0.5 : 0 };
 }
@@ -176,47 +177,61 @@ function render() {
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   $('circle-controls').classList.toggle('hidden', mode !== 'circle');
   $('map-hint').textContent = {
-    berlin: 'All of Berlin, minus what you exclude. Tap a district on the map to see its name and exclude it.',
-    circle: 'Search a place or tap the map to set the centre. Excluded districts (grey) still apply.',
-    polygon: 'Draw your area with the pentagon tool on the left. Excluded districts (grey) still apply.',
+    berlin: 'All of Berlin, minus the districts you untick below. Tapping the map switches a neighbourhood on or off.',
+    circle: 'Search a place or tap the map to set the centre. Districts you untick below are still left out.',
+    polygon: 'Draw your area with the pentagon tool on the left. Districts you untick below are still left out.',
   }[mode];
   drawn.eachLayer((l) => l.setStyle && l.setStyle({ opacity: mode === 'berlin' ? 0 : 1, fillOpacity: mode === 'berlin' ? 0 : 0.15 }));
   if (mode === 'polygon') map.addControl(drawControl); else map.removeControl(drawControl);
-  renderFocus(); renderChips(); renderSummary();
+  renderList(); renderSummary();
 }
 
-function renderFocus() {
-  const card = $('focus-card');
-  if (mode !== 'berlin' || !focusId) { card.classList.add('hidden'); return; }
-  const o = ORT.find((x) => x.id === focusId);
-  const area = AREAS[o.area], parts = partsOf(o.area);
-  const off = excluded.has(o.id), areaOff = parts.every((p) => excluded.has(p.id));
-  card.classList.remove('hidden');
-  $('focus-name').textContent = o.name;
-  const sameName = o.name === area.name;
-  $('focus-where').textContent = parts.length === 1 ? 'part of ' + o.bezirk : sameName ? 'neighbourhood in ' + area.name + ' district' : area.name;
-  $('focus-pill').textContent = off ? 'excluded' : 'searching here';
-  $('focus-pill').className = 'pill ' + (off ? 'off' : 'on');
-  $('focus-toggle').textContent = (off ? 'Include ' : 'Exclude ') + (sameName && parts.length > 1 ? 'only this neighbourhood' : o.name);
-  $('focus-area').classList.toggle('hidden', parts.length < 2);
-  $('focus-area').textContent = (areaOff ? 'Include all of ' : 'Exclude all of ') + area.name + (parts.length > 1 ? ' (' + parts.length + ' parts)' : '');
-}
+const ICONS = '<svg class="i-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>'
+  + '<svg class="i-dash" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>';
+const CHEVRON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-function renderChips() {
-  const box = $('chips'); box.innerHTML = '';
-  AREAS.forEach((area, i) => {
-    const parts = partsOf(i), off = parts.filter((p) => excluded.has(p.id));
-    const groups = off.length === parts.length && parts.length > 1 ? [[area.name, parts]] : off.map((p) => [p.name, [p]]);
-    groups.forEach(([label, items]) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-label', 'Include ' + label);
-      b.innerHTML = '<span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
-      b.firstChild.textContent = label;
-      b.onclick = () => { items.forEach((p) => excluded.delete(p.id)); render(); };
-      box.appendChild(b);
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
+
+// Список районов: галочка = ищу здесь. Район из нескольких частей раскрывается стрелкой
+function renderList() {
+  const box = $('district-list'); box.innerHTML = '';
+  [['Central', true], ['Outer', false]].forEach(([title, central]) => {
+    box.appendChild(el('div', 'group-title')).textContent = title;
+    AREAS.forEach((area, i) => {
+      if (area.central !== central) return;
+      const parts = partsOf(i), on = parts.filter((p) => !excluded.has(p.id)).length;
+      const state = on === parts.length ? 'on' : on === 0 ? 'off' : 'some';
+      const row = el('div', 'drow ' + state);
+      const main = el('button', 'dmain');
+      main.type = 'button'; main.setAttribute('aria-pressed', String(state !== 'off'));
+      main.appendChild(el('span', 'box ' + state, ICONS));
+      const text = main.appendChild(el('span', 'dtext'));
+      text.appendChild(el('div', 'dname')).textContent = area.name;
+      text.appendChild(el('div', 'dsub')).textContent = parts.length === 1 ? 'part of ' + parts[0].bezirk
+        : parts.slice(0, 3).map((p) => p.name).join(', ') + (parts.length > 3 ? ' +' + (parts.length - 3) : '');
+      if (state === 'some') main.appendChild(el('span', 'dcount')).textContent = on + '/' + parts.length;
+      main.onclick = () => setExcluded(parts.map((p) => p.id), state !== 'off');
+      row.appendChild(main);
+      if (parts.length > 1) {
+        const ex = el('button', 'expand', CHEVRON);
+        ex.type = 'button'; ex.setAttribute('aria-expanded', String(openAreas.has(i))); ex.setAttribute('aria-label', 'Neighbourhoods of ' + area.name);
+        ex.onclick = () => { openAreas.has(i) ? openAreas.delete(i) : openAreas.add(i); renderList(); };
+        row.appendChild(ex);
+      } else row.appendChild(el('span', 'expand'));
+      box.appendChild(row);
+      if (parts.length > 1 && openAreas.has(i)) {
+        const list = box.appendChild(el('div', 'parts'));
+        parts.forEach((p) => {
+          const off = excluded.has(p.id);
+          const b = el('button', 'prow'); b.type = 'button'; b.setAttribute('aria-pressed', String(!off));
+          b.appendChild(el('span', 'box ' + (off ? 'off' : 'on'), ICONS));
+          b.appendChild(el('span')).textContent = p.name;
+          b.onclick = () => setExcluded([p.id], !off);
+          list.appendChild(b);
+        });
+      }
     });
   });
-  $('no-excluded').classList.toggle('hidden', excluded.size > 0);
 }
 
 function renderSummary() {
@@ -237,11 +252,8 @@ function hideOverlappingLabels() {
 }
 
 function setExcluded(ids, value) { ids.forEach((id) => value ? excluded.add(id) : excluded.delete(id)); render(); }
-$('focus-toggle').onclick = () => setExcluded([focusId], !excluded.has(focusId));
-$('focus-area').onclick = () => {
-  const o = ORT.find((x) => x.id === focusId), parts = partsOf(o.area).map((p) => p.id);
-  setExcluded(parts, !parts.every((id) => excluded.has(id)));
-};
+$('preset-all').onclick = () => setExcluded(ORT.map((o) => o.id), false);
+$('preset-central').onclick = () => { ORT.forEach((o) => AREAS[o.area].central ? excluded.delete(o.id) : excluded.add(o.id)); render(); };
 
 // ---------- circle / polygon ----------
 const drawControl = new L.Control.Draw({
@@ -350,7 +362,14 @@ fetch('berlin_areas.json?v=' + AREAS_VERSION).then((r) => r.json()).then((d) => 
   AREAS = d.areas; ORT = d.ortsteile;
   ORT.forEach((o) => {
     const layer = L.polygon(latlngs(o.polygons), styleFor(o)).addTo(map);
-    layer.on('click', (e) => { L.DomEvent.stopPropagation(e); if (mode === 'berlin') { focusId = o.id; render(); } });
+    layer.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+      if (mode !== 'berlin') return;
+      const off = !excluded.has(o.id);
+      setExcluded([o.id], off);
+      const area = AREAS[o.area].name;
+      toast(o.name + (o.name === area ? '' : ' (' + area + ')') + (off ? ': excluded' : ': included'));
+    });
     ortLayers[o.id] = layer;
   });
   AREAS.forEach((a) => {
